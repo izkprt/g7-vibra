@@ -104,7 +104,7 @@ Experimental. Tested on **one** controller:
 - `fftest` through the virtual controller: works
 - In a real game: works (Black Myth: Wukong, on Steam)
 - All four motors, by sending the packet directly: work
-- systemd installer: works; starting after a reboot is not confirmed yet
+- systemd installer: works, and the bridge starts by itself after a reboot
 
 The bridge does not support the trigger motors, the gyro or the four extra buttons as separate buttons. Reports from other units and firmware versions are welcome. Please include your `lsusb | grep 3537` output.
 

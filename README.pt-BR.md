@@ -97,7 +97,7 @@ O `sudo` é necessário para criar o controle virtual e falar com o dongle. O in
 
 ## Situação
 
-Experimental. Testado em **um** controle, no CachyOS com kernel 7.4.0-6 e dongle na versão USB 1.57. Funcionaram o `--teste`, o `fftest`, um jogo real (Black Myth: Wukong, na Steam) e o instalador. Os quatro motores responderam ao pacote enviado direto ao controle. Ainda falta confirmar o início automático depois de reiniciar o PC.
+Experimental. Testado em **um** controle, no CachyOS com kernel 7.4.0-6 e dongle na versão USB 1.57. Funcionaram o `--teste`, o `fftest`, um jogo real (Black Myth: Wukong, na Steam) e o instalador. Os quatro motores responderam ao pacote enviado direto ao controle. A ponte também iniciou sozinha depois de reiniciar o PC.
 
 A ponte não suporta vibração nos gatilhos, giroscópio nem os quatro botões extras como botões separados. Relatos de outros controles e firmwares são bem-vindos; inclua a saída do `lsusb | grep 3537`.
 
