@@ -26,6 +26,8 @@ In this mode the controller shows up as a generic HID gamepad. Its descriptor de
 
 On the tested unit the dongle briefly appeared as `109c`, `xpad` loaded, and it then re-enumerated as `6701` (once within 2 seconds). Button shortcuts did not keep it in `109c`.
 
+[Deadband issue #88](https://github.com/broroeror/deadband/issues/88) measured the likely cause on another G7 Pro with the same dongle firmware (1.57): the start-up packets that `xpad` sends when the controller connects move it to HID mode. The logs of the unit tested here fit that. According to the same issue, a profile with a button mapped to a keyboard key also keeps the dongle in `6701` while it is active.
+
 ## How it works
 
 `g7-vibra.py` is a single Python file that uses only the standard library:
@@ -43,14 +45,20 @@ Nine bytes, written to the gamepad's `hidraw` node:
 | Byte | Value | Meaning |
 |---|---|---|
 | 0 | `0x02` | report ID |
-| 1 | `0x03` | both grip motors |
-| 2, 3 | `0x00` | trigger motors (not used, untested) |
+| 1 | `0x03` | motors to use: `0x03` for both grips, `0x0F` for all four |
+| 2, 3 | 0-100 | left and right trigger motors (the bridge sends 0) |
 | 4 | 0-100 | strong motor |
 | 5 | 0-100 | weak motor |
 | 6 | 0-100 | duration in 10 ms steps |
 | 7, 8 | `0x00` | delay, repeats |
 
 The controller stops by itself after the duration, so the bridge resends the packet every 0.5 s while an effect is playing.
+
+### Trigger motors
+
+The G7 Pro has four motors: two in the grips and two in the triggers. All four responded to this packet on the tested unit, one at a time, with byte 1 set to `0x0F`.
+
+The bridge only drives the grips. Linux's standard rumble effect (`FF_RUMBLE`) carries two values, strong and weak, so a game has no way to ask for the triggers through the virtual controller.
 
 ## Usage
 
@@ -81,6 +89,12 @@ Messages are shown in Portuguese or English, following the system language.
 
 Root is needed to create the virtual controller and talk to the dongle. The installer copies the script to a root-owned folder, and the service runs with no network access and no access to `/home`.
 
+## If it does not vibrate
+
+- Check the mode with `lsusb | grep 3537`. It must be `6701` with the controller on. `109c` with no buttons responding usually means that the controller is off or asleep.
+- Run `--test`. If it vibrates there but not in the game, check the vibration options in the game and in Steam, and that the game uses the virtual controller.
+- Check the vibration strength saved in the controller's profile. [g7ctl](https://github.com/questionablesyntax/g7ctl) found that levels below 25% cannot be felt.
+
 ## Status
 
 Experimental. Tested on **one** controller:
@@ -89,9 +103,10 @@ Experimental. Tested on **one** controller:
 - `--test`: works
 - `fftest` through the virtual controller: works
 - In a real game: works (Black Myth: Wukong, on Steam)
+- All four motors, by sending the packet directly: work
 - systemd installer: works; starting after a reboot is not confirmed yet
 
-Trigger motors, gyro and the four extra buttons are not supported. Reports from other units and firmware versions are welcome. Please include your `lsusb | grep 3537` output.
+The bridge does not support the trigger motors, the gyro or the four extra buttons as separate buttons. Reports from other units and firmware versions are welcome. Please include your `lsusb | grep 3537` output.
 
 ## Tests
 
