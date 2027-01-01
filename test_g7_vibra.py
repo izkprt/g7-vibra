@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
-"""Testes da logica, sem controle conectado."""
+"""Logic tests, no controller needed. / Testes da logica, sem controle."""
+import contextlib
+import errno
 import importlib.util
+import io
 import pathlib
 import unittest
+from unittest import mock
 
 spec = importlib.util.spec_from_file_location(
     "g7vibra", pathlib.Path(__file__).with_name("g7-vibra.py"))
@@ -53,6 +57,32 @@ class Testes(unittest.TestCase):
         self.assertEqual(c(0, (0, 65535), -32768, 32767), -32768)
         self.assertEqual(c(32768, (0, 65535), -32768, 32767), 0)
         self.assertEqual(c(65535, (0, 65535), -32768, 32767), 32767)
+
+    def test_idiomas(self):
+        self.assertEqual(g7.MENSAGENS["en"].keys(), g7.MENSAGENS["pt"].keys())
+        self.assertEqual(g7.idioma({"LANG": "pt_BR.UTF-8"}), "pt")
+        self.assertEqual(g7.idioma({"LANG": "en_US.UTF-8"}), "en")
+        self.assertEqual(g7.idioma({"LC_ALL": "C", "LANG": "pt_BR.UTF-8"}), "en")
+        self.assertEqual(g7.idioma({}), "en")
+
+    def test_controle_ocupado_nao_encerra(self):
+        """Outra ponte aberta: avisa uma vez e continua tentando."""
+        tentativas = []
+
+        def ocupado(*_):
+            tentativas.append(1)
+            if len(tentativas) == 3:
+                raise KeyboardInterrupt
+            raise OSError(errno.EBUSY, "busy")
+
+        saida = io.StringIO()
+        with mock.patch.multiple(g7, ponte=ocupado, achar_controle=lambda: ("a", "b")), \
+                mock.patch.object(g7.time, "sleep"), \
+                mock.patch.object(g7.sys, "argv", ["g7-vibra.py"]), \
+                contextlib.redirect_stdout(saida), \
+                self.assertRaises(KeyboardInterrupt):
+            g7.main()
+        self.assertEqual(saida.getvalue().strip(), g7.msg("ocupado"))
 
 
 if __name__ == "__main__":

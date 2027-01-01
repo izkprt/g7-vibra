@@ -57,7 +57,7 @@ The controller stops by itself after the duration, so the bridge resends the pac
 Test the motors (strong, then weak):
 
 ```bash
-sudo python3 g7-vibra.py --teste
+sudo python3 g7-vibra.py --test
 ```
 
 Run the bridge (Ctrl+C to stop):
@@ -69,11 +69,15 @@ sudo python3 g7-vibra.py
 Start it with the computer (systemd), or remove it:
 
 ```bash
-sudo bash instalar-g7-vibra.sh
-sudo bash instalar-g7-vibra.sh --remover
+sudo bash install.sh
+sudo bash install.sh --remove
 ```
 
-Then restart Steam. If two controllers show up, pick **GameSir G7 Pro (ponte com vibracao)**.
+Then restart Steam. If two controllers show up, pick **GameSir G7 Pro (g7-vibra)**.
+
+Stop any bridge running in a terminal before installing. To see what the service is doing: `journalctl -u g7-vibra -e`.
+
+Messages are shown in Portuguese or English, following the system language.
 
 Root is needed to create the virtual controller and talk to the dongle. The installer copies the script to a root-owned folder, and the service runs with no network access and no access to `/home`.
 
@@ -82,10 +86,10 @@ Root is needed to create the virtual controller and talk to the dongle. The inst
 Experimental. Tested on **one** controller:
 
 - CachyOS, kernel 7.4.0-6, dongle USB version 1.57
-- `--teste`: works
+- `--test`: works
 - `fftest` through the virtual controller: works
-- In a real game: not confirmed yet
-- systemd installer: not confirmed yet
+- In a real game: works (Black Myth: Wukong, on Steam)
+- systemd installer: works; starting after a reboot is not confirmed yet
 
 Trigger motors, gyro and the four extra buttons are not supported. Reports from other units and firmware versions are welcome. Please include your `lsusb | grep 3537` output.
 
@@ -95,7 +99,10 @@ No controller needed:
 
 ```bash
 python3 test_g7_vibra.py
+python3 test_sintetico.py
 ```
+
+The first checks the logic only. The second runs the real bridge between a fake controller and a fake game, and checks buttons, axes, rumble timing, gain, a game that closes mid-rumble and a controller that disconnects. It needs access to `/dev/uinput`. Close Steam and games first: they open every new controller and may send their own rumble.
 
 ## Alternatives
 

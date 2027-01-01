@@ -53,17 +53,32 @@ sudo python3 g7-vibra.py
 Iniciar com o PC (systemd) ou remover:
 
 ```bash
-sudo bash instalar-g7-vibra.sh
-sudo bash instalar-g7-vibra.sh --remover
+sudo bash install.sh
+sudo bash install.sh --remove
 ```
 
-Depois, reinicie a Steam. Se aparecerem dois controles, use o **GameSir G7 Pro (ponte com vibracao)**.
+Depois, reinicie a Steam. Se aparecerem dois controles, use o **GameSir G7 Pro (g7-vibra)**.
+
+Feche qualquer ponte aberta em um terminal antes de instalar. Para ver o que o serviço está fazendo: `journalctl -u g7-vibra -e`.
+
+As mensagens aparecem em português ou inglês, conforme o idioma do sistema.
 
 ## Situação
 
-Experimental. Testado em **um** controle, no CachyOS com kernel 7.4.0-6 e dongle na versão USB 1.57. O `--teste` e o `fftest` funcionaram. Ainda falta confirmar em um jogo e confirmar o instalador.
+Experimental. Testado em **um** controle, no CachyOS com kernel 7.4.0-6 e dongle na versão USB 1.57. Funcionaram o `--teste`, o `fftest`, um jogo real (Black Myth: Wukong, na Steam) e o instalador. Ainda falta confirmar o início automático depois de reiniciar o PC.
 
 Não suporta vibração nos gatilhos, giroscópio nem os quatro botões extras. Relatos de outros controles e firmwares são bem-vindos; inclua a saída do `lsusb | grep 3537`.
+
+## Testes
+
+Não precisam do controle:
+
+```bash
+python3 test_g7_vibra.py
+python3 test_sintetico.py
+```
+
+O primeiro confere só a lógica. O segundo roda a ponte real entre um controle falso e um jogo falso, e confere botões, eixos, tempo da vibração, ganho, jogo que fecha no meio da vibração e controle que desconecta. Precisa de acesso ao `/dev/uinput`. Feche a Steam e os jogos antes: eles abrem todo controle novo e podem mandar vibração própria.
 
 ## Créditos
 

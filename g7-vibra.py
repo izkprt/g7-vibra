@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
-"""Ponte de vibracao para o GameSir G7 Pro no dongle 2.4 GHz em modo HID (3537:6701).
+"""Rumble bridge for the GameSir G7 Pro on its 2.4 GHz dongle in HID mode (3537:6701).
+Ponte de vibracao para o GameSir G7 Pro no dongle 2.4 GHz em modo HID (3537:6701).
 
+Reads the real controller, creates a virtual Xbox controller and forwards rumble.
 Le o controle real, cria um controle de Xbox virtual e repassa a vibracao.
-Nao usa rede e nao grava nada no controle nem no disco.
 
-  sudo python3 g7-vibra.py --teste   vibra por 1 s cada motor e sai
-  sudo python3 g7-vibra.py           liga a ponte (Ctrl+C para sair)
-
-Formato do pacote de vibracao: github.com/broroeror/deadband/issues/115
+Packet format / formato do pacote: github.com/broroeror/deadband/issues/115
 """
 import errno
 import fcntl
@@ -18,6 +16,53 @@ import signal
 import struct
 import sys
 import time
+
+NOME_VIRTUAL = "GameSir G7 Pro (g7-vibra)"
+
+MENSAGENS = {
+    "en": {
+        "ajuda": "Usage:\n"
+                 "  sudo python3 g7-vibra.py --test   shake each motor for 1 s and exit\n"
+                 "  sudo python3 g7-vibra.py          run the bridge (Ctrl+C to stop)",
+        "forte": "Strong motor ...",
+        "fraco": "Weak motor ...",
+        "ligada": "Bridge running. You can start the game.",
+        "desligada": "Bridge stopped.",
+        "esperando": "Waiting for the controller in 3537:6701 mode ...",
+        "desconectado": "Controller disconnected.",
+        "ocupado": "Another program is holding the controller. "
+                   "Is another g7-vibra running? Retrying ...",
+        "nao_achei": "Controller not found in 3537:6701 mode. Check: lsusb | grep 3537",
+        "permissao": "No permission for {}. Run with sudo.",
+    },
+    "pt": {
+        "ajuda": "Uso:\n"
+                 "  sudo python3 g7-vibra.py --teste  vibra cada motor por 1 s e sai\n"
+                 "  sudo python3 g7-vibra.py          liga a ponte (Ctrl+C para sair)",
+        "forte": "Motor forte ...",
+        "fraco": "Motor fraco ...",
+        "ligada": "Ponte ligada. Pode abrir o jogo.",
+        "desligada": "Ponte desligada.",
+        "esperando": "Esperando o controle em modo 3537:6701 ...",
+        "desconectado": "Controle desconectado.",
+        "ocupado": "Outro programa esta usando o controle. "
+                   "Ha outro g7-vibra aberto? Tentando de novo ...",
+        "nao_achei": "Nao achei o controle em modo 3537:6701. Confira: lsusb | grep 3537",
+        "permissao": "Sem permissao em {}. Rode com sudo.",
+    },
+}
+
+
+def idioma(ambiente):
+    for var in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        if ambiente.get(var):
+            return "pt" if ambiente[var].lower().startswith("pt") else "en"
+    return "en"
+
+
+def msg(chave):
+    return MENSAGENS[idioma(os.environ)][chave]
+
 
 HID_ID = ":00003537:00006701"
 ASSINATURA = bytes.fromhex("050f09218502a1020997")  # vibracao no descritor HID
@@ -160,7 +205,7 @@ def criar_virtual():
         for cod, lo, hi, fuzz, flat in EIXOS.values():
             fcntl.ioctl(fd, UI_ABS_SETUP, struct.pack("@H2x6i", cod, 0, lo, hi, fuzz, flat, 0))
         fcntl.ioctl(fd, UI_DEV_SETUP, struct.pack(
-            "@4H80sI", 3, 0x045E, 0x0B12, 0x0509, b"GameSir G7 Pro (ponte com vibracao)", 16))
+            "@4H80sI", 3, 0x045E, 0x0B12, 0x0509, NOME_VIRTUAL.encode(), 16))
         fcntl.ioctl(fd, UI_DEV_CREATE)
     except BaseException:
         os.close(fd)
@@ -221,11 +266,11 @@ def ponte(hidraw, evento):
         for real in EIXOS:
             info = struct.unpack("@6i", fcntl.ioctl(ev, eviocgabs(real), bytes(24)))
             faixas[real] = info[1:3]
-        ui = criar_virtual()
         fcntl.ioctl(ev, EVIOCGRAB, 1)  # os jogos recebem so o virtual
+        ui = criar_virtual()
         os.write(ui, estado_atual(ev, faixas))
         m = Motores(lambda p: os.write(hid, p))
-        print("Ponte ligada. Pode abrir o jogo.", flush=True)
+        print(msg("ligada"), flush=True)
         try:
             espera = None
             while True:
@@ -268,11 +313,11 @@ def ponte(hidraw, evento):
 def teste():
     achado = achar_controle()
     if not achado:
-        sys.exit("Nao achei o controle em modo 3537:6701. Confira: lsusb | grep 3537")
+        sys.exit(msg("nao_achei"))
     fd = os.open(achado[0], os.O_WRONLY)
     try:
         for nome, p in (("forte", pacote(100, 0)), ("fraco", pacote(0, 100))):
-            print("Motor", nome, "...", flush=True)
+            print(msg(nome), flush=True)
             os.write(fd, p)
             time.sleep(1.5)
         os.write(fd, pacote(0, 0))
@@ -281,25 +326,34 @@ def teste():
 
 
 def main():
-    if sys.argv[1:] == ["--teste"]:
+    if sys.argv[1:] in (["--test"], ["--teste"]):
         return teste()
     if sys.argv[1:]:
-        sys.exit(__doc__)
+        sys.exit(msg("ajuda"))
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    avisou = False
+    ultima = None
+
+    def avisar(chave):
+        nonlocal ultima
+        if chave != ultima:
+            print(msg(chave), flush=True)
+            ultima = chave
+
     while True:
         achado = achar_controle()
         if achado:
-            avisou = False
             try:
                 ponte(*achado)
             except OSError as e:
-                if e.errno not in (errno.ENODEV, errno.EIO, errno.ENOENT, errno.EPIPE):
+                if e.errno == errno.EBUSY:
+                    avisar("ocupado")
+                elif e.errno in (errno.ENODEV, errno.EIO, errno.ENOENT, errno.EPIPE):
+                    ultima = None
+                    avisar("desconectado")
+                else:
                     raise
-                print("Controle desconectado.", flush=True)
-        elif not avisou:
-            print("Esperando o controle em modo 3537:6701 ...", flush=True)
-            avisou = True
+        else:
+            avisar("esperando")
         time.sleep(1)
 
 
@@ -307,6 +361,6 @@ if __name__ == "__main__":
     try:
         main()
     except KeyboardInterrupt:
-        print("\nPonte desligada.")
+        print("\n" + msg("desligada"))
     except PermissionError as e:
-        sys.exit(f"Sem permissao em {e.filename}. Rode com sudo.")
+        sys.exit(msg("permissao").format(e.filename))
